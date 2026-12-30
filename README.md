@@ -57,3 +57,5 @@ app/build/outputs/apk/release/app-release.apk  # signed, 48-60 KB dengan R8
 ## Batas verifikasi
 
 Unit test memverifikasi scaling tanpa crop, pengemasan bitmap 1-bit, pemilihan otomatis XP-420B, dan framing perintah TSPL. Cetak Bluetooth pada perangkat fisik tetap perlu diuji dengan kombinasi HP Android dan XP-420B yang digunakan.
+
+Ukuran label 78 x 100 mm dan kalibrasi posisi serta skala tersedia sejak versi 1.2.0.
