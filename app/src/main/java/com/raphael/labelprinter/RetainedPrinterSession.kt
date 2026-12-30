@@ -27,6 +27,10 @@ internal class RetainedPrinterSession(context: Context) {
     var printModeIsAll: Boolean = true
     var pageRangeText: String = ""
     var printQualityOrdinal: Int = PrintQuality.NORMAL.ordinal
+    var labelSizeOrdinal: Int = LabelSize.SIZE_78X100.ordinal
+    var calibrationOffsetXDots: Int = 0
+    var calibrationOffsetYDots: Int = 0
+    var calibrationScalePercent: Int = 100
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val uiHandoff = UiHandoff<MainActivity>()

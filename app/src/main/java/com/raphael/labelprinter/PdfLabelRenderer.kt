@@ -10,8 +10,6 @@ import java.io.FileNotFoundException
 import java.io.OutputStream
 
 object PdfLabelRenderer {
-    const val LABEL_WIDTH_DOTS = 800
-    const val LABEL_HEIGHT_DOTS = 1200
 
     fun pageCount(context: Context, uri: Uri): Int =
         openRenderer(context, uri) { renderer -> renderer.pageCount }
@@ -23,6 +21,10 @@ object PdfLabelRenderer {
         copies: Int = 1,
         selectedPages: List<Int>? = null,
         quality: PrintQuality = PrintQuality.NORMAL,
+        labelSize: LabelSize = LabelSize.SIZE_78X100,
+        offsetXDots: Int = 0,
+        offsetYDots: Int = 0,
+        scalePercent: Int = 100,
         onPage: (page: Int, total: Int) -> Unit,
     ): Int = openRenderer(context, uri) { renderer ->
         val total = renderer.pageCount
@@ -46,67 +48,81 @@ object PdfLabelRenderer {
             }
             val index = pageNumber - 1
             renderer.openPage(index).use { page ->
-                val bitmapData = renderMonochrome(page, quality)
+                val bitmapData = renderMonochrome(page, quality, labelSize, offsetXDots, offsetYDots, scalePercent)
                 printed++
                 onPage(printed, pagesToPrint.size)
                 TsplJobWriter.write(
                     output = output,
                     bitmap = bitmapData,
-                    pixelWidth = LABEL_WIDTH_DOTS,
-                    pixelHeight = LABEL_HEIGHT_DOTS,
+                    pixelWidth = labelSize.widthDots,
+                    pixelHeight = labelSize.heightDots,
                     copies = copies,
                     density = quality.density,
                     speed = quality.speed,
+                    labelSize = labelSize,
                 )
             }
         }
         printed
     }
 
-    private fun renderMonochrome(page: PdfRenderer.Page, quality: PrintQuality = PrintQuality.NORMAL): ByteArray {
+    private fun renderMonochrome(
+        page: PdfRenderer.Page,
+        quality: PrintQuality = PrintQuality.NORMAL,
+        labelSize: LabelSize = LabelSize.SIZE_78X100,
+        offsetXDots: Int = 0,
+        offsetYDots: Int = 0,
+        scalePercent: Int = 100,
+    ): ByteArray {
+        val labelWidthDots = labelSize.widthDots
+        val labelHeightDots = labelSize.heightDots
         val bitmap = Bitmap.createBitmap(
-            LABEL_WIDTH_DOTS,
-            LABEL_HEIGHT_DOTS,
+            labelWidthDots,
+            labelHeightDots,
             Bitmap.Config.ARGB_8888,
         )
         return try {
             bitmap.eraseColor(Color.WHITE)
+            val scaledWidth = (labelWidthDots * scalePercent / 100).coerceAtLeast(1)
+            val scaledHeight = (labelHeightDots * scalePercent / 100).coerceAtLeast(1)
             val fitted = PrintGeometry.fit(
                 sourceWidth = page.width,
                 sourceHeight = page.height,
-                targetWidth = LABEL_WIDTH_DOTS,
-                targetHeight = LABEL_HEIGHT_DOTS,
+                targetWidth = scaledWidth,
+                targetHeight = scaledHeight,
             )
+            val left = (labelWidthDots - scaledWidth) / 2 + fitted.left + offsetXDots
+            val top = (labelHeightDots - scaledHeight) / 2 + fitted.top + offsetYDots
             val destination = Rect(
-                fitted.left,
-                fitted.top,
-                fitted.left + fitted.width,
-                fitted.top + fitted.height,
+                left,
+                top,
+                left + fitted.width,
+                top + fitted.height,
             )
             page.render(bitmap, destination, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
 
-            val pixels = IntArray(LABEL_WIDTH_DOTS * LABEL_HEIGHT_DOTS)
+            val pixels = IntArray(labelWidthDots * labelHeightDots)
             bitmap.getPixels(
                 pixels,
                 0,
-                LABEL_WIDTH_DOTS,
+                labelWidthDots,
                 0,
                 0,
-                LABEL_WIDTH_DOTS,
-                LABEL_HEIGHT_DOTS,
+                labelWidthDots,
+                labelHeightDots,
             )
             if (quality.useDithering) {
                 MonochromeEncoder.encodeWithDithering(
                     argbPixels = pixels,
-                    width = LABEL_WIDTH_DOTS,
-                    height = LABEL_HEIGHT_DOTS,
+                    width = labelWidthDots,
+                    height = labelHeightDots,
                     threshold = quality.threshold,
                 )
             } else {
                 MonochromeEncoder.encode(
                     argbPixels = pixels,
-                    width = LABEL_WIDTH_DOTS,
-                    height = LABEL_HEIGHT_DOTS,
+                    width = labelWidthDots,
+                    height = labelHeightDots,
                     threshold = quality.threshold,
                 )
             }

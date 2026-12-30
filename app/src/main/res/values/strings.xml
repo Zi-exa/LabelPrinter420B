@@ -9,7 +9,7 @@
     <string name="document_label">DOKUMEN</string>
     <string name="no_pdf">Belum ada PDF dipilih</string>
     <string name="pdf_pages" tools:ignore="PluralsCandidate">%1$s • %2$d halaman</string>
-    <string name="paper_info">Kertas tetap: 100 × 150 mm • 203 DPI</string>
+    <string name="paper_info">Ukuran label bisa dipilih dan dikalibrasi • 203 DPI</string>
     <string name="select_pdf">Pilih PDF</string>
     <string name="connect_printer">Hubungkan Printer</string>
     <string name="print_all">CETAK</string>
@@ -27,6 +27,12 @@
     <string name="quality_ultra">Ultra Tajam (dithering, pekat)</string>
     <string name="quality_debug_invert_fix">Fix hitam aktif (TSPL invert)</string>
     <string name="quality_hint">Pekat mengatur DENSITY, Tajam lebih hitam — coba Normal dulu, jika hitam naikkan ke Draft</string>
+    <string name="label_size_label">UKURAN LABEL DAN KALIBRASI</string>
+    <string name="calibration_hint">Geser garis supaya pas di label. Kiri kanan dan atas bawah dalam mm, skala untuk memperbesar atau memperkecil isi.</string>
+    <string name="calibration_x">Kiri kanan: %1$s mm</string>
+    <string name="calibration_y">Atas bawah: %1$s mm</string>
+    <string name="calibration_scale">Skala isi: %1$d%%</string>
+    <string name="calibration_reset">Reset kalibrasi</string>
     <string name="status_ready">Siap digunakan</string>
     <string name="status_scanning">Mencari XP-420B…</string>
     <string name="status_pairing">Pairing %1$s… masukkan PIN 0000 jika diminta</string>

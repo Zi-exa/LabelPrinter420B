@@ -26,6 +26,7 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -44,6 +45,14 @@ class MainActivity : Activity() {
     private lateinit var rangeInputContainer: View
     private lateinit var pageRangeInput: EditText
     private lateinit var qualitySpinner: Spinner
+    private lateinit var labelSizeSpinner: Spinner
+    private lateinit var calibrationXLabel: TextView
+    private lateinit var calibrationYLabel: TextView
+    private lateinit var calibrationScaleLabel: TextView
+    private lateinit var calibrationXSeek: SeekBar
+    private lateinit var calibrationYSeek: SeekBar
+    private lateinit var calibrationScaleSeek: SeekBar
+    private lateinit var calibrationResetButton: Button
     private lateinit var versionLabel: TextView
     private lateinit var checkUpdateLabel: TextView
 
@@ -130,6 +139,14 @@ class MainActivity : Activity() {
         rangeInputContainer = findViewById(R.id.rangeInputContainer)
         pageRangeInput = findViewById(R.id.pageRangeInput)
         qualitySpinner = findViewById(R.id.qualitySpinner)
+        labelSizeSpinner = findViewById(R.id.labelSizeSpinner)
+        calibrationXLabel = findViewById(R.id.calibrationXLabel)
+        calibrationYLabel = findViewById(R.id.calibrationYLabel)
+        calibrationScaleLabel = findViewById(R.id.calibrationScaleLabel)
+        calibrationXSeek = findViewById(R.id.calibrationXSeek)
+        calibrationYSeek = findViewById(R.id.calibrationYSeek)
+        calibrationScaleSeek = findViewById(R.id.calibrationScaleSeek)
+        calibrationResetButton = findViewById(R.id.calibrationResetButton)
         versionLabel = findViewById(R.id.versionLabel)
         checkUpdateLabel = findViewById(R.id.checkUpdateLabel)
 
@@ -178,6 +195,43 @@ class MainActivity : Activity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+        loadCalibration()
+        val labelSizeNames = LabelSize.entries.map { it.displayName }
+        labelSizeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labelSizeNames).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        labelSizeSpinner.setSelection(session.labelSizeOrdinal.coerceIn(0, labelSizeNames.lastIndex))
+        labelSizeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                session.labelSizeOrdinal = position
+                saveCalibration()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        calibrationXSeek.progress = session.calibrationOffsetXDots + 40
+        calibrationYSeek.progress = session.calibrationOffsetYDots + 40
+        calibrationScaleSeek.progress = session.calibrationScalePercent - 90
+        val calibrationListener = object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                session.calibrationOffsetXDots = calibrationXSeek.progress - 40
+                session.calibrationOffsetYDots = calibrationYSeek.progress - 40
+                session.calibrationScalePercent = calibrationScaleSeek.progress + 90
+                updateCalibrationLabels()
+                if (fromUser) saveCalibration()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        }
+        calibrationXSeek.setOnSeekBarChangeListener(calibrationListener)
+        calibrationYSeek.setOnSeekBarChangeListener(calibrationListener)
+        calibrationScaleSeek.setOnSeekBarChangeListener(calibrationListener)
+        calibrationResetButton.setOnClickListener {
+            calibrationXSeek.progress = 40
+            calibrationYSeek.progress = 40
+            calibrationScaleSeek.progress = 10
+            saveCalibration()
+        }
+        updateCalibrationLabels()
         updatePrintModeLabels()
 
         versionLabel.text = getString(R.string.version_label, AppUpdateChecker.currentVersion(this))
@@ -410,6 +464,30 @@ class MainActivity : Activity() {
                 if (uri == null) remove(KEY_PDF_URI) else putString(KEY_PDF_URI, uri)
             }
             .apply()
+    }
+
+    private fun loadCalibration() {
+        val prefs = getSharedPreferences(DOCUMENT_PREFERENCES, MODE_PRIVATE)
+        session.labelSizeOrdinal = prefs.getInt(KEY_LABEL_SIZE, LabelSize.SIZE_78X100.ordinal)
+        session.calibrationOffsetXDots = prefs.getInt(KEY_CALIBRATION_X, 0).coerceIn(-40, 40)
+        session.calibrationOffsetYDots = prefs.getInt(KEY_CALIBRATION_Y, 0).coerceIn(-40, 40)
+        session.calibrationScalePercent = prefs.getInt(KEY_CALIBRATION_SCALE, 100).coerceIn(90, 110)
+    }
+
+    private fun saveCalibration() {
+        getSharedPreferences(DOCUMENT_PREFERENCES, MODE_PRIVATE).edit()
+            .putInt(KEY_LABEL_SIZE, session.labelSizeOrdinal)
+            .putInt(KEY_CALIBRATION_X, session.calibrationOffsetXDots)
+            .putInt(KEY_CALIBRATION_Y, session.calibrationOffsetYDots)
+            .putInt(KEY_CALIBRATION_SCALE, session.calibrationScalePercent)
+            .apply()
+    }
+
+    private fun updateCalibrationLabels() {
+        fun mm(dots: Int): String = String.format(java.util.Locale.US, "%+.1f", dots / 8.0)
+        calibrationXLabel.text = getString(R.string.calibration_x, mm(session.calibrationOffsetXDots))
+        calibrationYLabel.text = getString(R.string.calibration_y, mm(session.calibrationOffsetYDots))
+        calibrationScaleLabel.text = getString(R.string.calibration_scale, session.calibrationScalePercent)
     }
 
     private fun renderPdfStatus() {
@@ -719,6 +797,10 @@ class MainActivity : Activity() {
                 output = printerClient.outputStream(),
                 selectedPages = selectedPages,
                 quality = quality,
+                labelSize = LabelSize.fromOrdinal(session.labelSizeOrdinal),
+                offsetXDots = session.calibrationOffsetXDots,
+                offsetYDots = session.calibrationOffsetYDots,
+                scalePercent = session.calibrationScalePercent,
             ) { page, pageTotal ->
                 session.postUi { activity ->
                     activity.activityStatus.text =
@@ -781,6 +863,11 @@ class MainActivity : Activity() {
         radioRange.isEnabled = !value
         pageRangeInput.isEnabled = !value
         qualitySpinner.isEnabled = !value
+        labelSizeSpinner.isEnabled = !value
+        calibrationXSeek.isEnabled = !value
+        calibrationYSeek.isEnabled = !value
+        calibrationScaleSeek.isEnabled = !value
+        calibrationResetButton.isEnabled = !value
         if (!value) updatePrintModeUI()
     }
 
@@ -865,5 +952,9 @@ class MainActivity : Activity() {
         private const val REQUEST_ENABLE_BLUETOOTH = 102
         private const val DOCUMENT_PREFERENCES = "document_preferences"
         private const val KEY_PDF_URI = "selected_pdf_uri"
+        private const val KEY_LABEL_SIZE = "label_size_ordinal"
+        private const val KEY_CALIBRATION_X = "calibration_offset_x_dots"
+        private const val KEY_CALIBRATION_Y = "calibration_offset_y_dots"
+        private const val KEY_CALIBRATION_SCALE = "calibration_scale_percent"
     }
 }

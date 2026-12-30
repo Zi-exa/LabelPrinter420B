@@ -2,6 +2,7 @@ package com.raphael.labelprinter
 
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TsplJobWriterTest {
@@ -36,5 +37,19 @@ class TsplJobWriterTest {
         }.toByteArray()
 
         assertArrayEquals(expected, output.toByteArray())
+    }
+    @Test
+    fun `writes 78 by 100 label size`() {
+        val output = ByteArrayOutputStream()
+        TsplJobWriter.write(
+            output = output,
+            bitmap = ByteArray(LabelSize.SIZE_78X100.widthDots / 8 * LabelSize.SIZE_78X100.heightDots),
+            pixelWidth = LabelSize.SIZE_78X100.widthDots,
+            pixelHeight = LabelSize.SIZE_78X100.heightDots,
+            labelSize = LabelSize.SIZE_78X100,
+        )
+        assertTrue(output.toString(Charsets.US_ASCII).startsWith("SIZE 78 mm,100 mm\r\n"))
+        assertTrue(LabelSize.SIZE_78X100.widthDots == 624)
+        assertTrue(LabelSize.SIZE_78X100.heightDots == 800)
     }
 }

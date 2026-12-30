@@ -11,6 +11,7 @@ object TsplJobWriter {
         copies: Int = 1,
         density: Int = 8,
         speed: Int = 3,
+        labelSize: LabelSize = LabelSize.SIZE_100X150,
     ) {
         require(pixelWidth > 0 && pixelHeight > 0)
         require(copies in 1..99)
@@ -21,7 +22,7 @@ object TsplJobWriter {
         require(bitmap.size == rowBytes * pixelHeight)
 
         val header =
-            "SIZE 100 mm,150 mm\r\n" +
+            "SIZE ${labelSize.widthMm} mm,${labelSize.heightMm} mm\r\n" +
                 "GAP 2 mm,0 mm\r\n" +
                 "DIRECTION 1,0\r\n" +
                 "REFERENCE 0,0\r\n" +
